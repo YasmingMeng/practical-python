@@ -1,0 +1,31 @@
+{
+  "total_rows": 20,
+  "missing_counts": {
+    "request_id": 3,
+    "quest_data": 2,
+    "quest_status": 1,
+    "angent": 1,
+    "answer_content": 3
+  },
+  "agent_counts": {
+    "ans_001": 1,
+    "ans_002": 1,
+    "ans_003": 1,
+    "ans_004": 1,
+    "ans_005": 1,
+    "ans_006": 1,
+    "ans_007": 1,
+    "ans_008": 1,
+    "ans_009": 1,
+    "ans_010": 1,
+    "ans_012": 1,
+    "ans_013": 1,
+    "ans_014": 1,
+    "ans_015": 1,
+    "ans_016": 1,
+    "ans_017": 1,
+    "ans_018": 1,
+    "ans_019": 1,
+    "ans_020": 1
+  }
+}

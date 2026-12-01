@@ -1,0 +1,10 @@
+{
+  "total_rows": 20,
+  "agent_counts": {
+    "智能客服": 12,
+    "知识库助手": 8
+  },
+  "missing_counts": {
+    "request_id": 2
+  }
+}
