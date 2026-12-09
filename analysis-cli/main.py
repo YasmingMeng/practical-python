@@ -1,14 +1,13 @@
 '''
 Description: 
 Date: 2026-11-16 17:08:26
-LastEditTime: 2026-12-09 01:22:19
+LastEditTime: 2026-12-10 00:35:00
 '''
 import argparse
-from script.csvValidator import validate_csv_path
-from script.analyser import analyszer_chunks
-from script.jsonWriter import write_json
-from script.analysis_models import AnalysisRequest, AnalysisResponse
+from script.analysis_models import AnalysisRequest
 from pydantic import ValidationError
+from script.jsonWriter import write_json
+from service.analysis import analyze_csv
 
 
 def main():
@@ -44,23 +43,19 @@ def main():
     except ValidationError as e:
         parser.error(str(e))
     try:
-      csv_path = validate_csv_path(request.input)
-      print("验证后的文件路径：", csv_path)
-      merged_data = analyszer_chunks(csv_path, request.chunk_size)
-      try:
-          analysis_response = AnalysisResponse.model_validate(merged_data)
-      except ValidationError as e:
-          parser.error(str(e))
+      response = analyze_csv(request)
       if request.output is not None:
-          analysis_data = analysis_response.model_dump()
-          analysis_json = write_json(analysis_data, request.output)
-          print("分析报告已生成：", analysis_json)
-      print("分析结果：", analysis_response)
+          response_dict = response.model_dump()
+          result_path = write_json(response_dict, request.output)
+          print(f"分析报告已保存到 {result_path}")
+      print("分析结果：", response)
+    except ValidationError as e:  
+        parser.error(str(e))
     except FileNotFoundError:
         parser.error("文件不存在！！")
     except ValueError:
         parser.error("请上传csv文件！")
-    except OSError:
-        parser.error("无法创建输出目录！")
+    except OSError as e:
+        parser.error(f"文件操作异常！{e}")
 if __name__ == "__main__":
     main()
