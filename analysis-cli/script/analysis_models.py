@@ -1,11 +1,11 @@
 '''
 Description: 
 Date: 2026-11-27 18:16:55
-LastEditTime: 2026-12-07 22:42:26
+LastEditTime: 2026-12-09 01:20:37
 '''
 import typing
 from dataclasses import dataclass, field
-from pydantic import BaseModel, field_validator, model_validator, Field
+from pydantic import BaseModel, field_validator, model_validator, Field, ConfigDict
 from typing import Self, Annotated
 
 NonNegativeInt = Annotated[int, Field(ge=0)]
@@ -38,19 +38,21 @@ class AnalysisReport:
         return sum(self.agent_counts.values())
     
 class AnalysisRequest(BaseModel):
-    file_path: str
+    model_config = ConfigDict(extra="forbid")
+    input: str
     chunk_size: int = Field(
         default=500, 
         description="CSV分块大小",
-        gt=0,
-        lt=10000)
-    output_path:str
-    @field_validator("file_path")
+        ge=1,
+        le=10000)
+    output:str | None = None
+
+    @field_validator("input")
     @classmethod
-    def validate_file_path(cls, value:str) -> str:
+    def validate_input(cls, value:str) -> str:
         value = value.strip()
         if not value:
-            raise ValueError("文件路径不能为空")
+            raise ValueError("输入文件路径不能为空")
         return value
 
 class AnalysisResponse(BaseModel):
@@ -66,12 +68,13 @@ class AnalysisResponse(BaseModel):
     
     @model_validator(mode="after")
     def validate_missing_counts(self) -> Self:
-        if sum(self.missing_counts.values()) > self.total_rows:
-            raise ValueError("missing_counts的总和必须小于等于total_rows")
+        for feild,count in self.missing_counts.items():
+            if count > self.total_rows:
+                raise ValueError(f"missing_counts的{feild}必须小于等于total_rows")
         return self
 
     @model_validator(mode="after")
     def validate_total_rows(self) -> Self:
-        if sum(self.agent_counts.values()) + sum(self.missing_counts.values()) > self.total_rows:
-            raise ValueError("agent_counts和missing_counts的总和必须小于等于total_rows")
+        if sum(self.agent_counts.values()) + self.missing_counts.get("agent",0) != self.total_rows:
+            raise ValueError("agent_counts和missing_counts的总和必须等于total_rows")
         return self

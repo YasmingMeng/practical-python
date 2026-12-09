@@ -1,7 +1,7 @@
 '''
 Description: 分析器
 Date: 2026-11-17 21:47:29
-LastEditTime: 2026-11-27 19:52:09
+LastEditTime: 2026-12-08 23:58:45
 '''
 from .chunkReader import read_csv_in_chunks
 from pathlib import Path
@@ -53,7 +53,7 @@ def analyszer_chunks(
           total_agent_counts[agent] = total_agent_counts.get(agent, 0) + count
     result: AnalysisResult = {
             "total_rows": total_rows,
-            "missing_counts": total_missing_counts,
-            "agent_counts":total_agent_counts
+            "agent_counts":total_agent_counts,
+            "missing_counts":total_missing_counts
       }
     return result
