@@ -1,7 +1,7 @@
 '''
 Description: 
 Date: 2026-12-10 00:56:31
-LastEditTime: 2026-12-12 03:45:12
+LastEditTime: 2026-12-15 02:31:28
 '''
 from fastapi import FastAPI, Query, UploadFile, File, Form, HTTPException
 from typing import Annotated
@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field, ValidationError
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import shutil
+import logging
+from uuid import uuid4
 from script.analysis_models import AnalysisRequest
 from service.analysis import analyze_csv
 from script.analysis_models import AnalysisResponse
@@ -19,6 +21,9 @@ app = FastAPI(
     description="AI 数据自动化分析服务",
     version="0.1.0"
 )
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
+
 class HealthResponse(BaseModel):
     status: str
 
@@ -37,7 +42,7 @@ class FormAnalysisResponse(BaseModel):
     file_name: str | None = None
     chunk_size: int
     analysis_data: AnalysisResponse
-    output: str | None = None
+    report_id: str | None = None
 
 @app.get("/health", tags=["Basic_Info"], status_code=200, description="健康检查接口")
 def health_check() -> HealthResponse:
@@ -65,50 +70,93 @@ def get_analysis_config(
           tags=["Analysis"],  
           description="上传CSV文件进行分析") 
 def analyze_csv_file(
-    file:Annotated[UploadFile, File()] = None,
+    file:Annotated[UploadFile, File()],
     chunk_size:Annotated[int, Form(description="CSV分块大小", ge=1, le=10000)] = 500,
-    output:Annotated[str, Form()] = None
+    export:Annotated[bool, Form(description="是否导出分析报告")] = False
 ) -> FormAnalysisResponse:
-    if file is None:
-        raise HTTPException(
-            status_code=400,
-            detail="请上传 CSV 文件",
-        )
-
-    if file.size == 0:
-        raise HTTPException(
-            status_code=400,
-            detail="上传的文件为空，请上传包含表头和数据的 CSV 文件",
-        )
-    with TemporaryDirectory() as temp_dir:
-        temp_file_path = Path(temp_dir) /file.filename
-        request = AnalysisRequest(
-            input=str(temp_file_path),
-            chunk_size=chunk_size,
-            output=output,
-        )
-        with temp_file_path.open('wb') as target:
-            shutil.copyfileobj(file.file, target)
-        try:
-            result = analyze_csv(request)
-            if request.output is not None:
-                response_dict = result.model_dump()
-                result_path = write_json(response_dict, request.output)
-                print(f"分析报告已保存到 {result_path}")
-            print("分析结果：", result)
-        except ValidationError as e:  
+    MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+    if file.size is not None:
+        if file.size == 0:
             raise HTTPException(
                 status_code=400,
-                detail=str(e),
+                detail="上传的文件为空，请上传包含表头和数据的 CSV 文件",
             )
-        except OSError as e:
+        if file.size > MAX_UPLOAD_SIZE:
             raise HTTPException(
-                status_code=500,
-                detail=f"文件操作异常！{e}",
+                status_code=413,
+                detail="上传的文件大小超过最大限制，请上传小于10MB的CSV文件",
             )
-        return FormAnalysisResponse(
-            file_name=file.filename,
-            chunk_size=chunk_size,
-            analysis_data=result
+    if not file.filename or not file.filename.strip():
+      raise HTTPException(
+          status_code=400,
+          detail="文件名不能为空"
+      )
+
+    if Path(file.filename).suffix.lower() != ".csv":
+        raise HTTPException(
+            status_code=415,
+            detail="仅支持 CSV 文件"
         )
+    try:
+        with TemporaryDirectory() as temp_dir:
+            temp_file_path = Path(temp_dir) /"input.csv"
+            request = AnalysisRequest(
+                input=str(temp_file_path),
+                chunk_size=chunk_size,
+            )
+            actual_size = temp_file_path.stat().st_size
+            if actual_size == 0:
+              raise HTTPException(
+                  status_code=400,
+                  detail="上传文件为空"
+              )
+
+            if actual_size > MAX_UPLOAD_SIZE:
+              raise HTTPException(
+                  status_code=413,
+                  detail="上传文件不能超过10 MiB"
+              )
+            with temp_file_path.open('wb') as target:
+                shutil.copyfileobj(file.file, target)
+            result = analyze_csv(request)
+            if export:
+                report_id = str(uuid4())
+                response_dict = result.model_dump()
+                output_path =  Path("reports") / f"{report_id}.json"
+                write_json(response_dict, output_path)
+                logger.info(f"分析报告已保存到 {output_path}")
+                return FormAnalysisResponse(
+                        file_name=file.filename,
+                        chunk_size=chunk_size,
+                        analysis_data=result,
+                        report_id=report_id,
+                    )
+            logger.info(f"分析结果：{result}")
+
+    except ValidationError as e: 
+        logger.exception("csv数据校验异常") 
+        raise HTTPException(
+            status_code=500,
+            detail="csv数据校验异常",
+        ) from e
+    
+    except OSError as e:
+        logger.exception("分析文件操作失败")
+        raise HTTPException(
+            status_code=500,
+            detail="分析文件操作失败"
+        ) from e
+    
+    except ValueError as e:
+        logger.exception(e)
+        raise HTTPException(
+            status_code=500,
+            detail="文件解析失败"
+        ) from e
+    
+    return FormAnalysisResponse(
+        file_name=file.filename,
+        chunk_size=chunk_size,
+        analysis_data=result,
+    )
         
