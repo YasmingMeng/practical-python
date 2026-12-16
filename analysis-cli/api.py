@@ -1,7 +1,7 @@
 '''
 Description: 
 Date: 2026-12-10 00:56:31
-LastEditTime: 2026-12-15 02:31:28
+LastEditTime: 2026-12-17 00:03:48
 '''
 from fastapi import FastAPI, Query, UploadFile, File, Form, HTTPException
 from typing import Annotated
@@ -107,7 +107,7 @@ def analyze_csv_file(
             actual_size = temp_file_path.stat().st_size
             if actual_size == 0:
               raise HTTPException(
-                  status_code=400,
+                  status_code=422,
                   detail="上传文件为空"
               )
 
