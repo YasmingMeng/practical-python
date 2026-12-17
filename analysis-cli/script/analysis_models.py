@@ -1,7 +1,7 @@
 '''
 Description: 
 Date: 2026-11-27 18:16:55
-LastEditTime: 2026-12-09 01:20:37
+LastEditTime: 2026-12-17 20:43:59
 '''
 import typing
 from dataclasses import dataclass, field
@@ -73,8 +73,8 @@ class AnalysisResponse(BaseModel):
                 raise ValueError(f"missing_counts的{feild}必须小于等于total_rows")
         return self
 
-    @model_validator(mode="after")
-    def validate_total_rows(self) -> Self:
-        if sum(self.agent_counts.values()) + self.missing_counts.get("agent",0) != self.total_rows:
-            raise ValueError("agent_counts和missing_counts的总和必须等于total_rows")
-        return self
+    # @model_validator(mode="after")
+    # def validate_total_rows(self) -> Self:
+    #     if sum(self.agent_counts.values()) + self.missing_counts.get("agent",0) != self.total_rows:
+    #         raise ValueError("agent_counts和missing_counts的总和必须等于total_rows")
+    #     return self

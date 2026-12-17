@@ -1,7 +1,7 @@
 '''
 Description: 
 Date: 2026-12-10 00:56:31
-LastEditTime: 2026-12-17 00:03:48
+LastEditTime: 2026-12-17 20:41:10
 '''
 from fastapi import FastAPI, Query, UploadFile, File, Form, HTTPException
 from typing import Annotated
@@ -104,6 +104,8 @@ def analyze_csv_file(
                 input=str(temp_file_path),
                 chunk_size=chunk_size,
             )
+            with temp_file_path.open('wb') as target:
+                shutil.copyfileobj(file.file, target)
             actual_size = temp_file_path.stat().st_size
             if actual_size == 0:
               raise HTTPException(
@@ -116,8 +118,6 @@ def analyze_csv_file(
                   status_code=413,
                   detail="上传文件不能超过10 MiB"
               )
-            with temp_file_path.open('wb') as target:
-                shutil.copyfileobj(file.file, target)
             result = analyze_csv(request)
             if export:
                 report_id = str(uuid4())
