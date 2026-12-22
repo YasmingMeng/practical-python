@@ -1,7 +1,7 @@
 '''
 Description: LLM客户端
 Date: 2026-12-20 01:06:51
-LastEditTime: 2026-12-20 03:43:22
+LastEditTime: 2026-12-21 23:44:03
 '''
 from openai.types.chat import (
     ChatCompletion,
@@ -18,7 +18,8 @@ class LLMClient:
         self.client = OpenAI(
             api_key=config.api_key.get_secret_value(),
             base_url=self.config.base_url,
-            timeout=self.config.timeout
+            timeout=self.config.timeout,
+            max_retries=config.max_retries
         )
 
     def chat(
